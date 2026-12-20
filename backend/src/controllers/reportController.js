@@ -24,7 +24,8 @@ async function getRevenueReport(req, res, next) {
            COUNT(p.payment_id) AS payment_count,
            ROUND(SUM(p.amount), 2) AS collected_revenue
          FROM payments p
-         WHERE DATE(p.payment_date) BETWEEN ? AND ?
+         WHERE p.payment_date >= CONCAT(?, ' 00:00:00')
+           AND p.payment_date < CONCAT(DATE_ADD(?, INTERVAL 1 DAY), ' 00:00:00')
          GROUP BY DATE(p.payment_date), DATE_FORMAT(p.payment_date, '%d %b')
          ORDER BY date ASC`,
         [startDate, endDate]
@@ -38,7 +39,8 @@ async function getRevenueReport(req, res, next) {
            COUNT(p.payment_id) AS transaction_count,
            ROUND(SUM(p.amount), 2) AS total_amount
          FROM payments p
-         WHERE DATE(p.payment_date) BETWEEN ? AND ?
+         WHERE p.payment_date >= CONCAT(?, ' 00:00:00')
+           AND p.payment_date < CONCAT(DATE_ADD(?, INTERVAL 1 DAY), ' 00:00:00')
          GROUP BY p.payment_method
          ORDER BY total_amount DESC`,
         [startDate, endDate]
@@ -70,11 +72,15 @@ async function getRevenueReport(req, res, next) {
       query(
         `SELECT
            (SELECT COALESCE(ROUND(SUM(amount), 2), 0.00)
-            FROM payments WHERE DATE(payment_date) BETWEEN ? AND ?) AS collected_revenue,
+            FROM payments
+            WHERE payment_date >= CONCAT(?, ' 00:00:00')
+              AND payment_date < CONCAT(DATE_ADD(?, INTERVAL 1 DAY), ' 00:00:00')) AS collected_revenue,
            (SELECT COALESCE(ROUND(SUM(DATEDIFF(check_out, check_in) * nightly_rate), 2), 0.00)
             FROM bookings WHERE booking_status <> 'Cancelled' AND check_in BETWEEN ? AND ?) AS booked_revenue,
            (SELECT COALESCE(ROUND(SUM(finalized_amount), 2), 0.00)
-            FROM invoices WHERE DATE(generated_at) BETWEEN ? AND ?) AS invoiced_total`,
+            FROM invoices
+            WHERE generated_at >= CONCAT(?, ' 00:00:00')
+              AND generated_at < CONCAT(DATE_ADD(?, INTERVAL 1 DAY), ' 00:00:00')) AS invoiced_total`,
         [startDate, endDate, startDate, endDate, startDate, endDate]
       ),
 

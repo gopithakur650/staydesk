@@ -46,8 +46,8 @@ async function getDashboard(_req, res, next) {
       query(
         `SELECT COALESCE(ROUND(SUM(amount), 2), 0.00) AS month_revenue
          FROM payments
-         WHERE YEAR(payment_date) = YEAR(?)
-           AND MONTH(payment_date) = MONTH(?)`,
+         WHERE payment_date >= DATE_FORMAT(?, '%Y-%m-01 00:00:00')
+           AND payment_date < DATE_FORMAT(DATE_ADD(?, INTERVAL 1 MONTH), '%Y-%m-01 00:00:00')`,
         [today, today]
       ),
 

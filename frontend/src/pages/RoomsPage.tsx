@@ -43,6 +43,7 @@ export function RoomsPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [opFilter, setOpFilter] = useState('');
   const [occFilter, setOccFilter] = useState('');
+  const [showInactive, setShowInactive] = useState(false);
 
   // Modals
   const [roomModalOpen, setRoomModalOpen] = useState(false);
@@ -73,6 +74,7 @@ export function RoomsPage() {
       if (typeFilter) qs.set('type_id', typeFilter);
       if (opFilter) qs.set('operational_status', opFilter);
       if (occFilter) qs.set('occupancy_status', occFilter);
+      if (showInactive) qs.set('include_inactive', 'true');
 
       const [roomRows, typeRows] = await Promise.all([
         api.get<Room[]>(`/rooms?${qs.toString()}`),
@@ -85,7 +87,7 @@ export function RoomsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, typeFilter, opFilter, occFilter]);
+  }, [search, typeFilter, opFilter, occFilter, showInactive]);
 
   useEffect(() => {
     loadData();
@@ -258,6 +260,17 @@ export function RoomsPage() {
             <option value="Vacant">Vacant</option>
             <option value="Occupied">Occupied</option>
           </Select>
+          {isAdmin && (
+            <label className="inline-flex items-center gap-1.5 text-[12px] text-[#A0A0A0] px-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={showInactive}
+                onChange={(e) => setShowInactive(e.target.checked)}
+                className="accent-[#34d399]"
+              />
+              Show archived
+            </label>
+          )}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -321,7 +334,14 @@ export function RoomsPage() {
               <tbody className="divide-y divide-[#1a1a1a] text-[13px]">
                 {rooms.map((room) => (
                   <tr key={room.room_id} className="hover:bg-[#141414]">
-                    <td className="py-3 px-5 font-semibold text-[#F4F4F4] tabular-nums">{room.room_number}</td>
+                    <td className="py-3 px-5 font-semibold text-[#F4F4F4] tabular-nums">
+                      {room.room_number}
+                      {!room.is_active && (
+                        <span className="ml-2 text-[10px] font-medium uppercase tracking-[0.06em] px-1.5 py-0.5 rounded-[3px] border border-[#3a3a3a] text-[#757575]">
+                          Archived
+                        </span>
+                      )}
+                    </td>
                     <td className="py-3 px-3 text-[#A0A0A0] tabular-nums">Floor {room.floor}</td>
                     <td className="py-3 px-3 text-[#F4F4F4]">{room.type_name}</td>
                     <td className="py-3 px-3 text-[#A0A0A0] tabular-nums">{room.capacity} guests</td>
@@ -450,6 +470,22 @@ export function RoomsPage() {
               <option value="Maintenance">Maintenance</option>
             </Select>
           </Field>
+          {editingRoom && (
+            <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-[6px] border border-[#282828] bg-[#0c0c0c] cursor-pointer">
+              <div>
+                <p className="text-[13px] font-medium text-[#F4F4F4]">Active room</p>
+                <p className="text-[11px] text-[#757575]">
+                  Uncheck to archive rooms with booking history instead of deleting them.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={roomForm.is_active}
+                onChange={(e) => setRoomForm({ ...roomForm, is_active: e.target.checked })}
+                className="w-4 h-4 accent-[#34d399]"
+              />
+            </label>
+          )}
           <div className="flex items-center justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={() => setRoomModalOpen(false)}>
               Cancel

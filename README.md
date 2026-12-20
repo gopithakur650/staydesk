@@ -133,6 +133,46 @@ Get-Content database/tests.sql | & "C:\Program Files\MariaDB 13.1\bin\mariadb.ex
 
 ---
 
+## Deploying on Vercel (Services Preset)
+
+The root [vercel.json](file:///C:/Users/Dell/Desktop/dbms_mini/vercel.json) configures StayDesk as a single **Vercel Services** project:
+- **`frontend`** (`frontend/`, Vite) served at `/` with React SPA fallback in [frontend/vercel.json](file:///C:/Users/Dell/Desktop/dbms_mini/frontend/vercel.json).
+- **`backend`** (`backend/`, Express, entrypoint `src/app.js`) served at `/api` and `/api/*`.
+- Production API requests use relative **`/api`** URLs (zero hardcoded localhost URLs).
+
+### Cloud MariaDB Preparation
+Because Vercel Functions cannot connect to `localhost:3306`, provision an external cloud MariaDB instance (e.g., MariaDB SkySQL, Aiven for MySQL/MariaDB, Railway MariaDB) and import in order:
+1. `database/schema.sql`
+2. `database/views.sql`
+3. `database/triggers.sql`
+4. `database/procedures.sql`
+5. `database/seed.sql` *(optional demo data)*
+
+### Required Vercel Environment Variables
+Add these in **Vercel Project → Settings → Environment Variables** (`Production` and `Preview`):
+
+| Variable | Value / Example | Required |
+|---|---|---|
+| `DB_HOST` | `your-cloud-mariadb-host` | Yes |
+| `DB_PORT` | `3306` *(or provider port)* | Yes |
+| `DB_USER` | `staydesk_app` | Yes |
+| `DB_PASSWORD` | Strong cloud DB password | Yes |
+| `DB_NAME` | `staydesk` | Yes |
+| `DB_SSL` | `true` *(recommended for cloud MariaDB)* | Yes (cloud) |
+| `DB_SSL_REJECT_UNAUTHORIZED` | `true` *(or `false` only for self-signed dev certs)* | Optional |
+| `DB_SSL_CA` | Provider CA PEM (newlines escaped as `\n`) | If required by provider |
+| `DB_CONNECTION_LIMIT` | `3` *(keeps serverless pool small)* | Optional (defaults to `3` on Vercel) |
+| `DB_TIMEZONE` | `+05:30` | Optional |
+| `JWT_SECRET` | Cryptographically random 32+ char secret | Yes |
+| `JWT_EXPIRES_IN` | `12h` | Optional |
+| `NODE_ENV` | `production` | Yes |
+| `FRONTEND_ORIGIN` | `https://your-project.vercel.app` | Optional (same-origin allowed) |
+| `REQUIRE_FULL_PAYMENT_AT_CHECKOUT` | `false` *(or `true`)* | Optional |
+
+*(Do **not** set `VITE_API_BASE_URL` unless hosting the API on a separate domain; leaving it unset uses relative `/api`.)*
+
+---
+
 ## Troubleshooting
 
 - **`Access denied for user`**: Confirm `DB_USER` and `DB_PASSWORD` in `.env` match the MariaDB user you created, and confirm `FLUSH PRIVILEGES;` was executed.

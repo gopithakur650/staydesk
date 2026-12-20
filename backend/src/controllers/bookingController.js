@@ -332,6 +332,13 @@ async function updateBooking(req, res, next) {
       if (targetRoom.operational_status === 'Maintenance') {
         throw new AppError(409, 'Selected room is currently under maintenance.', 'ROOM_MAINTENANCE');
       }
+      if (existing.booking_status === 'Checked In' && nextRoomId !== existing.room_id && targetRoom.operational_status !== 'Clean') {
+        throw new AppError(
+          409,
+          `Cannot move a checked-in guest into a room marked "${targetRoom.operational_status}". Please mark it Clean first.`,
+          'ROOM_NOT_READY'
+        );
+      }
       if (nextGuestCount > targetRoom.capacity) {
         throw new AppError(409, `Guest count exceeds room capacity (${targetRoom.capacity}).`, 'CAPACITY_EXCEEDED');
       }

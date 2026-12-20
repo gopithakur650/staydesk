@@ -336,4 +336,19 @@ Identify and remove all **transitive dependencies** (non-key → non-key):
 | `idx_payments_date_method` | `payments` | `(payment_date, payment_method)` | Monthly revenue and payment method distribution reports. |
 | `idx_guests_name`, `idx_guests_phone`, `idx_guests_email` | `guests` | Single-column B-tree indexes | Fast directory search by name/phone/email. |
 
-To inspect the live MariaDB query plans, execute the three `EXPLAIN` queries at the bottom of [queries.sql](file:///C:/Users/Dell/Desktop/dbms_mini/database/queries.sql) or [tests.sql](file:///C:/Users/Dell/Desktop/dbms_mini/database/tests.sql).
+To inspect the live MariaDB query plans, execute the `EXPLAIN` queries at the bottom of [queries.sql](file:///C:/Users/Dell/Desktop/dbms_mini/database/queries.sql) or [tests.sql](file:///C:/Users/Dell/Desktop/dbms_mini/database/tests.sql).
+
+### 5.1 Captured Live `EXPLAIN` Query Plans (MariaDB 13.1.2, `staydesk`)
+
+| # | Query Purpose | `type` | `possible_keys` | `key` Chosen | `rows` | `Extra` | Assessment |
+|---|---|---|---|---|---|---|---|
+| 1 | Overlap conflict check (`bookings`) | `range` | `idx_bookings_room_dates`, `idx_bookings_status_dates`, `idx_bookings_check_in`, `idx_bookings_check_out` | `idx_bookings_room_dates` | `2` | `Using where; Using index` | **Optimal** — covering composite index scan, never reads table heap. |
+| 2 | Front-desk arrivals (`bookings ⋈ guests ⋈ rooms`) | `ref` / `eq_ref` / `eq_ref` | `idx_bookings_status_dates`, `PRIMARY`, `PRIMARY` | `idx_bookings_status_dates` / `PRIMARY` / `PRIMARY` | `4` / `1` / `1` | `Using index condition` | **Optimal** — constant-ref lookup on bookings + PK joins on guests & rooms. |
+| 3 | Payment history by booking (`payments`) | `ref` | `idx_payments_booking` | `idx_payments_booking` | `1` | `Using where; Using filesort` | **Good** — index isolates booking's rows immediately; small per-booking filesort. |
+| 4 | `NOT EXISTS` availability (`room_types ⋈ rooms` anti-join `bookings`) | `ALL` / `ALL` / `index` (`MATERIALIZED`) | `PRIMARY` / `idx_rooms_type_status` / `idx_bookings_room_dates` | `null` / `null` / `idx_bookings_room_dates` | `4` / `31` / `56` | Subquery: `Using where; Using index` | **Good** — MariaDB materializes the active-booking IDs using the covering index once instead of looping per room. |
+| 5 | **Before optimization:** `sp_monthly_revenue_report` using `DATE(p.payment_date) BETWEEN ...` | `ALL` | **`NULL`** | `NULL` | `50` | `Using where; Using temporary; Using filesort` | **Non-sargable** — wrapping `payment_date` in `DATE()` prevented index eligibility. |
+| 6 | **After optimization:** Half-open range `payment_date >= TIMESTAMP(...) AND payment_date < TIMESTAMP(...)` | `ALL` | **`idx_payments_date_method`** | `NULL` (expected at 50 rows) | `50` | `Using where; Using temporary; Using filesort` | **Sargable fixed** — index is now eligible and will range-scan automatically as payment volume grows. |
+
+> **Audit Note on Referential Actions:** All 7 core business tables (`users`, `guests`, `room_types`, `rooms`, `bookings`, `payments`, `invoices`) use `ON DELETE RESTRICT` so historical stays and financial ledgers cannot be accidentally orphaned. Only `booking_audit` uses `ON DELETE CASCADE` because an audit record has no meaning without its parent booking (which itself cannot be deleted while payments or invoices exist).
+
+> **Audit Note on `bookings.nightly_rate` and `invoices.finalized_amount`:** Both are intentional historical snapshots captured at booking creation and checkout respectively, ensuring subsequent edits to `room_types.base_price` never mutate past invoices.

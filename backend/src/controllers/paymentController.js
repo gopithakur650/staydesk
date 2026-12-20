@@ -12,12 +12,12 @@ async function listPayments(req, res, next) {
       params.push(payment_method);
     }
     if (date_from) {
-      conditions.push('DATE(p.payment_date) >= ?');
-      params.push(date_from);
+      conditions.push('p.payment_date >= ?');
+      params.push(`${date_from} 00:00:00`);
     }
     if (date_to) {
-      conditions.push('DATE(p.payment_date) <= ?');
-      params.push(date_to);
+      conditions.push("p.payment_date < DATE_ADD(?, INTERVAL 1 DAY)");
+      params.push(`${date_to} 00:00:00`);
     }
     if (search && String(search).trim()) {
       const raw = String(search).trim();

@@ -168,6 +168,20 @@ export function PaymentsPage() {
             </Select>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="w-40" />
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="w-40" />
+            {(search || methodFilter || dateFrom || dateTo) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch('');
+                  setMethodFilter('');
+                  setDateFrom('');
+                  setDateTo('');
+                }}
+              >
+                Reset
+              </Button>
+            )}
           </div>
           <p className="text-[12px] text-[#757575] tabular-nums">
             Displayed total: <span className="text-[#F4F4F4] font-semibold">{formatINR(totalDisplayed)}</span>

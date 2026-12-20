@@ -1,21 +1,28 @@
 const mariadb = require('mariadb');
 const config = require('./env');
 
-const pool = mariadb.createPool({
+const poolConfig = {
   host: config.db.host,
   port: config.db.port,
   user: config.db.user,
   password: config.db.password,
   database: config.db.database,
-  connectionLimit: 10,
+  connectionLimit: config.db.connectionLimit,
   acquireTimeout: 8000,
   connectTimeout: 5000,
+  idleTimeout: config.isServerless ? 30 : 1800,
   dateStrings: true,
   decimalAsNumber: true,
   bigIntAsNumber: true,
   multipleStatements: false,
-  timezone: '+05:30',
-});
+  timezone: config.db.timezone,
+};
+
+if (config.db.ssl) {
+  poolConfig.ssl = config.db.ssl;
+}
+
+const pool = mariadb.createPool(poolConfig);
 
 /**
  * Run a parameterized query using a pooled connection.

@@ -9,10 +9,29 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 function createApp() {
   const app = express();
 
+  // Respect X-Forwarded-* headers behind Vercel's edge proxy
+  app.set('trust proxy', 1);
+
   app.use(helmet());
+
+  const allowedOrigins = new Set(
+    [config.frontendOrigin, process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null]
+      .filter(Boolean)
+      .map((origin) => origin.trim())
+  );
+
   app.use(
     cors({
-      origin: config.nodeEnv === 'production' ? config.frontendOrigin : true,
+      origin(origin, callback) {
+        // Allow same-origin requests (no Origin header) and development localhost origins
+        if (!origin || config.nodeEnv !== 'production') {
+          return callback(null, true);
+        }
+        if (allowedOrigins.has(origin) || origin.endsWith('.vercel.app')) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
       credentials: true,
     })
   );
@@ -38,4 +57,9 @@ function createApp() {
   return app;
 }
 
-module.exports = { createApp };
+// Export the Express app instance directly for Vercel Functions, while keeping
+// { createApp } accessible for localhost server.js and integration tests.
+const app = createApp();
+app.createApp = createApp;
+
+module.exports = app;

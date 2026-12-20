@@ -237,7 +237,8 @@ BEGIN
         ROUND(SUM(p.amount), 2) AS collected_revenue,
         ROUND(AVG(p.amount), 2) AS avg_payment
     FROM payments p
-    WHERE DATE(p.payment_date) BETWEEN p_start_date AND p_end_date
+    WHERE p.payment_date >= TIMESTAMP(p_start_date, '00:00:00')
+      AND p.payment_date < TIMESTAMP(DATE_ADD(p_end_date, INTERVAL 1 DAY), '00:00:00')
     GROUP BY DATE_FORMAT(p.payment_date, '%Y-%m')
     ORDER BY month_key ASC;
 END$$
