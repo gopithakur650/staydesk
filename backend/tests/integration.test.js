@@ -500,4 +500,42 @@ describe('StayDesk Integration Tests (isolated staydesk_test database)', () => {
     assert.equal(bk.status, 200);
     assert.ok(bk.body.data.by_status.length >= 2);
   });
+
+  it('25. env.js uses ssl:true without custom CA, pins CA securely, and fails closed without JWT_SECRET in production', () => {
+    const { spawnSync } = require('node:child_process');
+    const envModulePath = path.resolve(__dirname, '../src/config/env.js');
+
+    // Case A: DB_SSL=true, no CA -> zero-config verified TLS (`ssl: true`)
+    const noCaRun = spawnSync(
+      process.execPath,
+      ['-e', `const c = require(${JSON.stringify(envModulePath)}); console.log(JSON.stringify({ ssl: c.db.ssl, ct: c.db.connectTimeout, at: c.db.acquireTimeout }));`],
+      { env: { ...process.env, NODE_ENV: 'production', VERCEL: '1', DB_SSL: 'true', DB_SSL_CA: '', JWT_SECRET: 'test-prod-secret-value-at-least-32-chars' }, encoding: 'utf8' }
+    );
+    assert.equal(noCaRun.status, 0, noCaRun.stderr);
+    const noCaCfg = JSON.parse(noCaRun.stdout.trim());
+    assert.equal(noCaCfg.ssl, true);
+    assert.equal(noCaCfg.ct, 15000);
+    assert.equal(noCaCfg.at, 20000);
+
+    // Case B: DB_SSL=true, custom CA -> { ca, rejectUnauthorized: true }
+    const withCaRun = spawnSync(
+      process.execPath,
+      ['-e', `const c = require(${JSON.stringify(envModulePath)}); console.log(JSON.stringify(c.db.ssl));`],
+      { env: { ...process.env, NODE_ENV: 'production', VERCEL: '1', DB_SSL: 'true', DB_SSL_CA: 'LINE1\\nLINE2', JWT_SECRET: 'test-prod-secret-value-at-least-32-chars' }, encoding: 'utf8' }
+    );
+    assert.equal(withCaRun.status, 0, withCaRun.stderr);
+    assert.deepEqual(JSON.parse(withCaRun.stdout.trim()), {
+      ca: 'LINE1\nLINE2',
+      rejectUnauthorized: true,
+    });
+
+    // Case C: Missing JWT_SECRET in production -> fails closed (non-zero exit)
+    const missingSecretRun = spawnSync(
+      process.execPath,
+      ['-e', `require(${JSON.stringify(envModulePath)});`],
+      { env: { ...process.env, NODE_ENV: 'production', VERCEL: '', JWT_SECRET: '' }, encoding: 'utf8' }
+    );
+    assert.notEqual(missingSecretRun.status, 0);
+    assert.match(missingSecretRun.stderr, /JWT_SECRET/);
+  });
 });

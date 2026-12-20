@@ -158,10 +158,11 @@ Add these in **Vercel Project → Settings → Environment Variables** (`Product
 | `DB_USER` | `staydesk_app` | Yes |
 | `DB_PASSWORD` | Strong cloud DB password | Yes |
 | `DB_NAME` | `staydesk` | Yes |
-| `DB_SSL` | `true` *(recommended for cloud MariaDB)* | Yes (cloud) |
-| `DB_SSL_REJECT_UNAUTHORIZED` | `true` *(or `false` only for self-signed dev certs)* | Optional |
-| `DB_SSL_CA` | Provider CA PEM (newlines escaped as `\n`) | If required by provider |
+| `DB_SSL` | `true` *(uses zero-config verified TLS when no custom CA is set)* | Yes (cloud DBs) |
+| `DB_SSL_CA` | Provider CA PEM (newlines escaped as `\n`; enforces strict CA verification) | If required by provider |
 | `DB_CONNECTION_LIMIT` | `3` *(keeps serverless pool small)* | Optional (defaults to `3` on Vercel) |
+| `DB_CONNECT_TIMEOUT` | `15000` *(ms)* | Optional (defaults to `15000` on Vercel) |
+| `DB_ACQUIRE_TIMEOUT` | `20000` *(ms)* | Optional (defaults to `20000` on Vercel) |
 | `DB_TIMEZONE` | `+05:30` | Optional |
 | `JWT_SECRET` | Cryptographically random 32+ char secret | Yes |
 | `JWT_EXPIRES_IN` | `12h` | Optional |
